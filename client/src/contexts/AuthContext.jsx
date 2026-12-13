@@ -1,5 +1,15 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from '../firebase';
 import api from '../services/api';
+import {
+  loginWithEmail,
+  registerWithEmail,
+  loginWithGoogle as fbLoginWithGoogle,
+  logoutFirebase,
+  syncUserProfile,
+  restoreFirestoreSessionUser,
+} from '../services/firebaseService';
 
 const AuthContext = createContext();
 
@@ -11,54 +21,122 @@ export const useAuth = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(() => localStorage.getItem('quizmaster-token'));
+  const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
+  const explicitAuthInFlight = useRef(false);
 
   const fetchUser = useCallback(async () => {
-    if (!token) {
-      setLoading(false);
+    const fbUser = auth.currentUser;
+    if (fbUser) {
+      try {
+        const idToken = await fbUser.getIdToken();
+        const profile = await syncUserProfile(fbUser, { recordLogin: false });
+        setToken(idToken);
+        setUser(profile);
+      } catch (error) {
+        console.error('Auth check failed:', error);
+      } finally {
+        setLoading(false);
+      }
       return;
     }
+
     try {
-      const res = await api.get('/auth/me');
-      setUser(res.data.user);
-    } catch (error) {
-      console.error('Auth check failed:', error);
-      localStorage.removeItem('quizmaster-token');
-      setToken(null);
-      setUser(null);
+      const fsUser = await restoreFirestoreSessionUser();
+      if (fsUser) {
+        setToken(fsUser._id);
+        setUser(fsUser);
+      } else {
+        setToken(null);
+        setUser(null);
+      }
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
-    fetchUser();
-  }, [fetchUser]);
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (explicitAuthInFlight.current) {
+        setLoading(false);
+        return;
+      }
+
+      if (!fbUser) {
+        try {
+          const fsUser = await restoreFirestoreSessionUser();
+          if (fsUser) {
+            setToken(fsUser._id);
+            setUser(fsUser);
+          } else {
+            setUser(null);
+            setToken(null);
+          }
+        } catch {
+          setUser(null);
+          setToken(null);
+        } finally {
+          setLoading(false);
+        }
+        return;
+      }
+
+      try {
+        const idToken = await fbUser.getIdToken();
+        const profile = await syncUserProfile(fbUser, { recordLogin: false });
+        setToken(idToken);
+        setUser(profile);
+      } catch (error) {
+        console.error('Firebase auth sync error:', error);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
 
   const login = async (email, password) => {
-    const res = await api.post('/auth/login', { email, password });
-    if (res.data.success) {
-      localStorage.setItem('quizmaster-token', res.data.token);
-      setToken(res.data.token);
-      setUser(res.data.user);
-      return res.data;
+    explicitAuthInFlight.current = true;
+    try {
+      const res = await loginWithEmail(email, password);
+      const idToken = auth.currentUser ? await auth.currentUser.getIdToken() : res.user?._id;
+      setToken(idToken);
+      setUser(res.user);
+      return res;
+    } finally {
+      explicitAuthInFlight.current = false;
     }
-    throw new Error(res.data.message);
   };
 
   const register = async (name, email, password) => {
-    const res = await api.post('/auth/register', { name, email, password });
-    if (res.data.success) {
-      localStorage.setItem('quizmaster-token', res.data.token);
-      setToken(res.data.token);
-      setUser(res.data.user);
-      return res.data;
+    explicitAuthInFlight.current = true;
+    try {
+      const res = await registerWithEmail(name, email, password);
+      const idToken = auth.currentUser ? await auth.currentUser.getIdToken() : res.user?._id;
+      setToken(idToken);
+      setUser(res.user);
+      return res;
+    } finally {
+      explicitAuthInFlight.current = false;
     }
-    throw new Error(res.data.message);
   };
 
-  const logout = () => {
+  const loginWithGoogle = async () => {
+    explicitAuthInFlight.current = true;
+    try {
+      const res = await fbLoginWithGoogle();
+      const idToken = auth.currentUser ? await auth.currentUser.getIdToken() : res.user?._id;
+      setToken(idToken);
+      setUser(res.user);
+      return res;
+    } finally {
+      explicitAuthInFlight.current = false;
+    }
+  };
+
+  const logout = async () => {
+    await logoutFirebase();
     localStorage.removeItem('quizmaster-token');
     setToken(null);
     setUser(null);
@@ -74,7 +152,19 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, updateProfile, fetchUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        loading,
+        login,
+        register,
+        loginWithGoogle,
+        logout,
+        updateProfile,
+        fetchUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

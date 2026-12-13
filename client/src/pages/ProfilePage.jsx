@@ -152,9 +152,8 @@ const ProfilePage = () => {
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="input-field !pl-10"
-                    required
+                    readOnly
+                    className="input-field !pl-10 opacity-75 cursor-not-allowed"
                   />
                 </div>
               </div>

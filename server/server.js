@@ -21,7 +21,14 @@ dotenv.config({ path: path.resolve(__dirname, '.env') });
 const app = express();
 
 // Middleware
-app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
+const allowedOrigins = [
+  'http://localhost:5173',
+  'https://quizz-d9632.web.app',
+  'https://quizz-d9632.firebaseapp.com',
+  process.env.CLIENT_URL,
+].filter(Boolean);
+
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json({ limit: '10mb' }));
 
 // API Routes

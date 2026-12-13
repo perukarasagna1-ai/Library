@@ -536,6 +536,7 @@ const AdminDashboard = () => {
                     <th className="pb-3">Role</th>
                     <th className="pb-3">Quizzes</th>
                     <th className="pb-3">Streak</th>
+                    <th className="pb-3">Last Login</th>
                     <th className="pb-3 text-right">Action</th>
                   </tr>
                 </thead>
@@ -551,6 +552,9 @@ const AdminDashboard = () => {
                       </td>
                       <td className="py-3">{u.quizzesCompleted}</td>
                       <td className="py-3">{u.streak} days</td>
+                      <td className="py-3 text-gray-500">
+                        {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : '—'}
+                      </td>
                       <td className="py-3 text-right">
                         {u.role !== 'admin' && (
                           <button

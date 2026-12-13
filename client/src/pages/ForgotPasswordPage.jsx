@@ -18,7 +18,7 @@ const ForgotPasswordPage = () => {
       const res = await api.post('/auth/forgot-password', { email });
       setMessage(res.data.message);
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to process request');
+      setError(err.response?.data?.message || err.message || 'Unable to process request');
     } finally {
       setLoading(false);
     }

@@ -1,0 +1,45 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Note: Configured to support direct Cloud Firestore user/login/quiz storage
+    // even before Firebase Authentication providers are enabled in Firebase Console.
+    // Once Firebase Auth is enabled, tighten these rules to require request.auth != null.
+
+    match /users/{userId} {
+      allow read, write: if true;
+    }
+
+    match /leaderboard/{userId} {
+      allow read, write: if true;
+    }
+
+    match /loginLogs/{logId} {
+      allow read, write: if true;
+    }
+
+    match /attempts/{attemptId} {
+      allow read, write: if true;
+    }
+
+    match /bookmarks/{bookmarkId} {
+      allow read, write: if true;
+    }
+
+    match /categories/{categoryId} {
+      allow read, write: if true;
+    }
+
+    match /quizzes/{quizId} {
+      allow read, write: if true;
+    }
+
+    match /questions/{questionId} {
+      allow read, write: if true;
+    }
+
+    match /quizStats/{quizId} {
+      allow read, write: if true;
+    }
+  }
+}
